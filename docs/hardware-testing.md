@@ -6,6 +6,8 @@
 
 在仓库根目录操作。安装完整海康 MVS Linux SDK，连接 USB3 相机，先用 MVS Viewer 确认能够正常取图，再关闭 Viewer。
 
+**使用 Release 下载包：**按 README 安装匹配平台的系统依赖与完整 MVS SDK，跳过下面的编译命令；后文所有 `./build-mvs/hik_calibration` 改为解压目录中的 `./hik_calibration`。运行 `./hik_calibration --version`，并在测试记录中保存包内 `build-info.json`。
+
 如果当前电脑之前使用过原项目附带的链接库做编译检查，请使用新的 `build-mvs` 目录配置，避免旧 CMake 缓存继续指向该库：
 
 ```bash

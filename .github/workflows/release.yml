@@ -1,0 +1,102 @@
+name: Build binaries and publish release
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # Same reference revision used during initial SDK interface validation.
+  # Only used for compilation/testing; no vendor files are included in downloads.
+  HIK_SDK_REFERENCE_COMMIT: bd9f5e798fa3c6dd3b483ae6627796afb41c608d
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch pinned SDK interface for CI
+        uses: actions/checkout@v5
+        with:
+          repository: TongjiSuperPower/sp_vision_25
+          ref: ${{ env.HIK_SDK_REFERENCE_COMMIT }}
+          path: .vendor/sp_vision_25
+          sparse-checkout: |
+            io/hikrobot/include
+            io/hikrobot/lib/amd64
+          persist-credentials: false
+      - name: Verify reference SDK library
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          library = Path('.vendor/sp_vision_25/io/hikrobot/lib/amd64/libMvCameraControl.so')
+          assert hashlib.sha256(library.read_bytes()).hexdigest() == 'e10e0cc58fad398ef7459689468e103912b6bc29bcc945dfe76fcd9f6ff5f23a'
+          PY
+      - name: Install build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libopencv-dev
+      - name: Select package version
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == tag ]]; then
+            printf 'PACKAGE_VERSION=%s\n' "${GITHUB_REF_NAME}" >> "${GITHUB_ENV}"
+          else
+            printf 'PACKAGE_VERSION=snapshot-%s\n' "${GITHUB_SHA:0:7}" >> "${GITHUB_ENV}"
+          fi
+      - name: Configure camera-enabled executable
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON \
+            -DHIK_ENABLE_CAMERA=ON -DHIK_PACKAGE_VERSION="${PACKAGE_VERSION}" \
+            -DHIK_INCLUDE_DIR="${GITHUB_WORKSPACE}/.vendor/sp_vision_25/io/hikrobot/include" \
+            -DHIK_LIBRARY="${GITHUB_WORKSPACE}/.vendor/sp_vision_25/io/hikrobot/lib/amd64/libMvCameraControl.so"
+      - name: Build and test
+        run: |
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+      - name: Package executable and resources
+        run: python3 scripts/package_release.py --build-dir=build --version="${PACKAGE_VERSION}"
+      - name: Test extracted download
+        run: |
+          python3 tests/test_package.py --archive dist/*.tar.gz \
+            --synthetic=build/synthetic_data \
+            --sdk-library-dir=.vendor/sp_vision_25/io/hikrobot/lib/amd64
+      - name: Upload download packages
+        uses: actions/upload-artifact@v6
+        with:
+          name: camera-calibration-${{ matrix.os }}-x86_64
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: camera-calibration-*
+          path: dist
+          merge-multiple: true
+      - name: Verify package checksums
+        working-directory: dist
+        run: sha256sum --check *.sha256
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "${RELEASE_TAG}" dist/*.tar.gz dist/*.sha256 \
+            --verify-tag --title "${RELEASE_TAG}" --notes-file docs/release-notes.md

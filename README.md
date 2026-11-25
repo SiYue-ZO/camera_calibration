@@ -4,6 +4,35 @@
 
 **当前状态：离线测试通过，真机标定待测试。** 参见 [验证记录](docs/validation.md)、[真机测试步骤](docs/hardware-testing.md) 和 [测试记录模板](docs/hardware-test-record-template.md)。
 
+## 下载二进制直接使用
+
+从 [GitHub Releases](https://github.com/SiYue-ZO/camera_calibration/releases) 下载匹配系统的 `ubuntu-22.04-x86_64` 或 `ubuntu-24.04-x86_64` 包及 `.sha256` 文件。私有仓库下载需要登录有权限的账号；也可通过 GitHub CLI 下载，例如：
+
+```bash
+gh release download --repo SiYue-ZO/camera_calibration \
+  --pattern '*ubuntu-24.04-x86_64.tar.gz*'
+sha256sum --check *.tar.gz.sha256
+tar -xzf camera-calibration-v0.1.0-ubuntu-24.04-x86_64.tar.gz
+cd camera-calibration-v0.1.0-ubuntu-24.04-x86_64
+./install-dependencies.sh
+```
+
+示例版本号随 Release 更新；Ubuntu 22.04 用户选择对应包。目前不提供 ARM64 或 Windows 二进制。
+
+安装完整官方海康 MVS SDK 后，无需 CMake 或编译器即可使用：
+
+```bash
+./hik_calibration --version
+./hik_calibration list
+./hik_calibration capture --input=data/session01
+./hik_calibration calibrate --input=data/session01 --output=results/session01.yaml
+./hik_calibration preview --output=results/session01.yaml
+```
+
+包内含默认配置、A4 图案、生成器和说明；`install-dependencies.sh` 安装与构建平台匹配的 OpenCV 运行库。海康 SDK 不包含在包内，需安装其 USB 传输库和设备权限规则。SDK 不在 `/opt/MVS` 时，使用 `HIK_SDK_ROOT=/your/MVS ./hik_calibration list`；也支持现有 `LD_LIBRARY_PATH`。建议从解压目录执行，数据和结果路径相对于当前工作目录。
+
+下文 `./build/hik_calibration` 是源码编译后的路径；使用下载包时替换为 `./hik_calibration`。
+
 ## 获取项目与目录
 
 ```bash
@@ -17,15 +46,32 @@ cd camera_calibration
 camera_calibration/
 ├── src/                    # C++ 海康采图与 OpenCV 标定
 ├── tests/                  # 模拟成像和离线流程测试
+├── packaging/              # 下载包启动器和系统依赖安装脚本
+├── scripts/                # 二进制打包工具
 ├── boards/                 # 已生成的 A4 PDF / SVG / PNG 和尺寸数据
 ├── docs/                   # 验证状态、真机步骤、测试记录模板
-├── .github/workflows/      # GitHub Actions 离线测试
+├── .github/workflows/      # 离线测试、双平台构建及 Release 发布
 ├── CMakeLists.txt
 ├── config.json             # 共用的相机与圆点板配置
 └── generate_board.py        # 仅依赖 Python 标准库的标定板生成器
 ```
 
 构建目录、SDK、采集照片 `data/`、标定结果 `results/` 不纳入版本管理。
+
+## 自动构建与发布
+
+- 推送 `main` 或手动运行 **Build binaries and publish release** 工作流：构建 Ubuntu 22.04/24.04 x86_64 包，通过测试后上传到 Actions Artifacts，保留 14 天。
+- 推送 `v*` 版本标签：在上述两个平台测试实际解压包后，自动创建 GitHub Release，附带两个完整功能包及 SHA256 校验文件。
+- CI 固定参考项目提交和 SDK 主库 SHA256，仅用于编译链接及离线测试；下载包不包含厂商 SDK。对应来源写入 `build-info.json`。
+
+维护者发布新版本示例（先更新源码版本及必要说明，再提交）：
+
+```bash
+git tag -a v0.1.1 -m "Release v0.1.1"
+git push origin v0.1.1
+```
+
+两个平台构建或测试失败时，不会创建 Release；已有版本不会自动覆盖。自动测试不连接真实相机，真机验证状态单独记录。
 
 ## 1. 生成并打印 A4 标定板
 

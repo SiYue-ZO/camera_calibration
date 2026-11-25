@@ -8,3 +8,5 @@ MVSLog/
 .DS_Store
 *.log
 /sdk/
+/dist/
+/.vendor/

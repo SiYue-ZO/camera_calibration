@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(hik_camera_calibration LANGUAGES CXX)
+project(hik_camera_calibration VERSION 0.1.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -15,6 +15,8 @@ target_link_libraries(calibration_common PUBLIC ${OpenCV_LIBS})
 target_compile_options(calibration_common PRIVATE -Wall -Wextra -Wpedantic)
 
 add_executable(hik_calibration src/main.cpp)
+set(HIK_PACKAGE_VERSION "${PROJECT_VERSION}" CACHE STRING "Version displayed by the executable")
+target_compile_definitions(hik_calibration PRIVATE HIK_CALIBRATION_VERSION="${HIK_PACKAGE_VERSION}")
 target_link_libraries(hik_calibration PRIVATE calibration_common)
 target_compile_options(hik_calibration PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -41,6 +43,12 @@ if(HIK_ENABLE_CAMERA)
   set_target_properties(hik_calibration PROPERTIES BUILD_RPATH "${HIK_LIB_DIR}")
   message(STATUS "MVS library: ${HIK_LIBRARY}")
 endif()
+
+install(TARGETS hik_calibration RUNTIME DESTINATION bin)
+install(PROGRAMS packaging/run.sh DESTINATION . RENAME hik_calibration)
+install(PROGRAMS packaging/install-dependencies.sh DESTINATION .)
+install(FILES config.json README.md THIRD_PARTY_NOTICES.md generate_board.py DESTINATION .)
+install(DIRECTORY boards docs DESTINATION .)
 
 include(CTest)
 if(BUILD_TESTING)

@@ -18,6 +18,7 @@ void on_signal(int) { interrupted = 1; }
 
 const char* keys =
   "{help h usage ? | | Show help }"
+  "{version | | Show build version and camera support }"
   "{@command | | list, capture, calibrate, or preview }"
   "{config c | config.json | Shared board/camera JSON config }"
   "{input i | data/images | Input image directory (calibrate), output directory (capture) }"
@@ -231,6 +232,15 @@ int main(int argc, char** argv) {
     std::signal(SIGTERM, on_signal);
     cv::CommandLineParser cli(argc, argv, keys);
     cli.about("Standalone Hikrobot USB camera intrinsic calibration (symmetric circles)");
+    if (cli.has("version")) {
+      std::cout << "hik_calibration " << HIK_CALIBRATION_VERSION
+#ifdef HIK_ENABLE_CAMERA
+                << " (Hikrobot camera support enabled)\n";
+#else
+                << " (offline only)\n";
+#endif
+      return 0;
+    }
     if (argc == 1 || cli.has("help")) {
       cli.printMessage();
       return 0;
