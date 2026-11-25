@@ -1,0 +1,10 @@
+build*/
+data/
+results/
+__pycache__/
+*.pyc
+MVSLog/
+.cache/
+.DS_Store
+*.log
+/sdk/

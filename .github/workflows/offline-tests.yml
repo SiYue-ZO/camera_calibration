@@ -1,0 +1,24 @@
+name: Offline calibration tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y libopencv-dev
+      - name: Configure without camera SDK
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DHIK_ENABLE_CAMERA=OFF -DBUILD_TESTING=ON
+      - name: Build
+        run: cmake --build build --parallel 2
+      - name: Test generated targets and synthetic calibration
+        run: ctest --test-dir build --output-on-failure

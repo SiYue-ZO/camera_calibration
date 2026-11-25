@@ -1,0 +1,12 @@
+{
+  "pattern_cols": 10,
+  "pattern_rows": 7,
+  "center_distance_mm": 25.0,
+  "circle_diameter_mm": 12.0,
+  "exposure_ms": 3.0,
+  "gain_db": 10.0,
+  "frame_rate": 30.0,
+  "camera_serial": "",
+  "min_views": 12,
+  "fix_k3": true
+}
